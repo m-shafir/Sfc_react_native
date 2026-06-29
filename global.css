@@ -1,3 +1,167 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+  /* Semantic class names keep screens readable and teachable for feature-by-feature work. */
+  .screen-shell {
+    @apply flex-1 bg-brand-background px-content py-section;
+  }
+
+  .content-stack {
+    @apply gap-gutter;
+  }
+
+  .section-stack {
+    @apply gap-4;
+  }
+
+  .list-row {
+    @apply flex-row items-center justify-between gap-gutter;
+  }
+
+  .panel-card {
+    @apply rounded-md bg-brand-surface p-content shadow-card;
+  }
+
+  .panel-section {
+    @apply rounded-xl bg-brand-surface-low p-content;
+  }
+
+  .panel-overlay {
+    @apply rounded-xl bg-brand-surface p-section shadow-overlay;
+  }
+
+  .panel-pressable {
+    @apply rounded-md bg-brand-surface p-content shadow-card;
+  }
+
+  .panel-pressable-active {
+    @apply shadow-pressed;
+  }
+
+  .type-display {
+    @apply font-inter-bold text-display-sm text-brand-text;
+  }
+
+  .type-headline-lg {
+    @apply font-inter-semibold text-headline-lg text-brand-text;
+  }
+
+  .type-headline-md {
+    @apply font-inter-semibold text-headline-md text-brand-text;
+  }
+
+  .type-headline-sm {
+    @apply font-inter-semibold text-headline-sm text-brand-text;
+  }
+
+  .type-body-lg {
+    @apply font-inter-regular text-body-lg text-brand-text;
+  }
+
+  .type-body-md {
+    @apply font-inter-regular text-body-md text-brand-text;
+  }
+
+  .type-body-sm {
+    @apply font-inter-regular text-body-sm text-brand-muted;
+  }
+
+  .type-label {
+    @apply font-inter-semibold text-label uppercase text-brand-muted;
+  }
+
+  .type-data {
+    @apply font-mono-medium text-data text-brand-text;
+  }
+
+  .divider-subtle {
+    @apply h-px bg-brand-divider;
+  }
+
+  .touch-target {
+    @apply min-h-touch min-w-touch items-center justify-center;
+  }
+
+  /* Buttons default to the 44px hit area required by the design spec. */
+  .btn-primary {
+    @apply min-h-touch flex-row items-center justify-center gap-2 rounded-md bg-brand-primary px-content py-3;
+  }
+
+  .btn-accent {
+    @apply min-h-touch flex-row items-center justify-center gap-2 rounded-md bg-brand-accent px-content py-3;
+  }
+
+  .btn-secondary {
+    @apply min-h-touch flex-row items-center justify-center gap-2 rounded-md border border-brand-primary bg-transparent px-content py-3;
+  }
+
+  .btn-icon-nav {
+    @apply min-h-touch min-w-touch items-center justify-center rounded-full bg-brand-surface shadow-card;
+  }
+
+  .btn-icon-utility {
+    @apply min-h-touch min-w-touch items-center justify-center rounded-md bg-brand-accent;
+  }
+
+  .btn-label-on-dark {
+    @apply font-inter-semibold text-body-md text-brand-surface;
+  }
+
+  .btn-label-on-light {
+    @apply font-inter-semibold text-body-md text-brand-primary;
+  }
+
+  .field-label {
+    @apply mb-2 font-inter-semibold text-label uppercase text-brand-muted;
+  }
+
+  .field-input {
+    @apply min-h-touch rounded-md border border-brand-border-strong bg-brand-surface px-3 py-3 font-inter-regular text-body-md text-brand-text;
+  }
+
+  .field-input-active {
+    @apply border-brand-accent;
+  }
+
+  .status-pill {
+    @apply self-start rounded-full px-3 py-1;
+  }
+
+  .status-pill-active {
+    @apply rounded-full bg-status-active-soft px-3 py-1;
+  }
+
+  .status-pill-inactive {
+    @apply rounded-full bg-status-inactive-soft px-3 py-1;
+  }
+
+  .status-pill-urgent {
+    @apply rounded-full bg-brand-accent-soft px-3 py-1;
+  }
+
+  .status-text-active {
+    @apply font-inter-semibold text-label text-status-active;
+  }
+
+  .status-text-inactive {
+    @apply font-inter-semibold text-label text-status-inactive;
+  }
+
+  .status-text-urgent {
+    @apply font-inter-semibold text-label text-brand-accent-strong;
+  }
+
+  .status-dot-active {
+    @apply h-2 w-2 rounded-full bg-status-active;
+  }
+
+  .status-dot-inactive {
+    @apply h-2 w-2 rounded-full bg-status-inactive;
+  }
+
+  .status-dot-urgent {
+    @apply h-2 w-2 rounded-full bg-brand-accent;
+  }
+}
