@@ -1,5 +1,6 @@
 import { SymbolView } from "expo-symbols";
 import { StatusBar } from "expo-status-bar";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
   Image,
@@ -145,13 +146,14 @@ function ReferenceAvatar({ offset }) {
   );
 }
 
-function QuickAccessCard({ icon, iconBackground, label }) {
+function QuickAccessCard({ icon, iconBackground, label, onPress }) {
   return (
     <Pressable
       accessibilityLabel={`Open ${label}`}
       accessibilityRole="button"
       className="rounded-2xl border border-brand-border bg-brand-surface px-4 py-5 shadow-card"
       style={styles.quickAccessCard}
+      onPress={onPress}
     >
       <View
         className="mb-5 h-12 w-12 items-center justify-center self-center rounded-full"
@@ -214,6 +216,22 @@ function BottomTabBar({ activeTab, insetBottom, onChangeTab }) {
 export default function DashboardScreen() {
   const [activeTab, setActiveTab] = useState("home");
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+
+  function handleChangeTab(nextTab) {
+    if (nextTab === "staff") {
+      router.push("/employee");
+      return;
+    }
+
+    setActiveTab(nextTab);
+  }
+
+  function handleQuickAccess(itemKey) {
+    if (itemKey === "employees") {
+      router.push("/employee");
+    }
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-brand-background">
@@ -389,6 +407,7 @@ export default function DashboardScreen() {
                   icon={item.icon}
                   iconBackground={item.iconBackground}
                   label={item.label}
+                  onPress={() => handleQuickAccess(item.key)}
                 />
               ))}
             </View>
@@ -471,7 +490,7 @@ export default function DashboardScreen() {
         <BottomTabBar
           activeTab={activeTab}
           insetBottom={insets.bottom}
-          onChangeTab={setActiveTab}
+          onChangeTab={handleChangeTab}
         />
       </View>
     </SafeAreaView>
