@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
@@ -33,9 +34,15 @@ function AuthSymbol({ color = COLORS.muted, name, size = 20 }) {
 }
 
 export default function AuthScreen() {
+  const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+
+  function auth() {
+    // Replace prevents users from landing back on login when using back navigation.
+    router.replace("/dashboard");
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-brand-background">
@@ -113,6 +120,7 @@ export default function AuthScreen() {
                 accessibilityLabel="Login to dashboard"
                 accessibilityRole="button"
                 className="mt-6 min-h-touch flex-row items-center justify-center gap-2 rounded-md bg-brand-primary px-content py-3 shadow-card"
+                onPress={auth}
               >
                 <Text className="font-inter-semibold text-body-lg text-brand-surface">
                   Login to Dashboard
