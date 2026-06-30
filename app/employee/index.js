@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import EmployeeCard from "../../components/employee/EmployeeCard";
+import { useEmployeeStore } from "../../store/useEmployeeStore";
 
 const iconNames = {
   addStaff: { android: "group_add", web: "group_add" },
@@ -31,8 +32,6 @@ const placeholderStatuses = ["active", "active", "inactive", "active"];
 
 // The API contract is still pending. We keep this empty and fall back to generic
 // placeholders so the UI stays reviewable without inventing employee records.
-const employeeRecords = [];
-
 const placeholderEmployees = Array.from({ length: 4 }, (_, index) => ({
   id: `placeholder-${index + 1}`,
   name: "Employee Name",
@@ -40,9 +39,6 @@ const placeholderEmployees = Array.from({ length: 4 }, (_, index) => ({
   role: "Role / Department",
   status: placeholderStatuses[index] ?? "active",
 }));
-
-const employees =
-  employeeRecords.length > 0 ? employeeRecords : placeholderEmployees;
 
 function EmployeePageSymbol({ color = "#191c1e", name, size = 22 }) {
   return (
@@ -106,6 +102,9 @@ function BottomTabBar({ insetBottom, onPressTab }) {
 export default function EmployeeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const employeeRecords = useEmployeeStore((state) => state.employees);
+  const employees =
+    employeeRecords.length > 0 ? employeeRecords : placeholderEmployees;
 
   function handleTabPress(tab) {
     if (tab.route) {
@@ -179,6 +178,7 @@ export default function EmployeeScreen() {
                 accessibilityRole="button"
                 className="min-h-touch items-center justify-center rounded-[12px] bg-brand-accent-strong px-5 shadow-card"
                 style={styles.addStaffButton}
+                onPress={() => router.push("/employee/add")}
               >
                 <Text className="font-inter-semibold text-body-md text-brand-surface">
                   Add Staff
@@ -202,6 +202,7 @@ export default function EmployeeScreen() {
             styles.floatingActionButton,
             { bottom: insets.bottom + 86, right: 24 },
           ]}
+          onPress={() => router.push("/employee/add")}
         >
           <EmployeePageSymbol color="#ffffff" name="addStaff" size={24} />
         </Pressable>
