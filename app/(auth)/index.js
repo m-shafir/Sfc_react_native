@@ -2,10 +2,11 @@ import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import AuthField from "../../components/auth/AuthField";
+import { useAuthStore } from "../../store/useAuthStore";
 
 const COLORS = {
   icon: "#7c839b",
@@ -39,9 +40,26 @@ export default function AuthScreen() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  function auth() {
-    // Replace prevents users from landing back on login when using back navigation.
-    router.replace("/dashboard");
+  const { login, isLoading, error, clearError } = useAuthStore();
+
+  async function handleLogin() {
+    if (!identifier.trim() || !password.trim()) return;
+
+    const success = await login(identifier.trim(), password);
+    if (success) {
+      // Replace prevents users from landing back on login when using back navigation.
+      router.replace("/dashboard");
+    }
+  }
+
+  function handleIdentifierChange(value) {
+    if (error) clearError();
+    setIdentifier(value);
+  }
+
+  function handlePasswordChange(value) {
+    if (error) clearError();
+    setPassword(value);
   }
 
   return (
@@ -85,13 +103,22 @@ export default function AuthScreen() {
             </Text>
 
             <View className="mt-8 w-full rounded-xl border border-brand-border bg-brand-surface p-5 shadow-card">
+              {/* Error Banner */}
+              {error ? (
+                <View className="mb-4 rounded-md bg-brand-danger-soft px-4 py-3">
+                  <Text className="font-inter-regular text-body-sm text-brand-danger">
+                    {error}
+                  </Text>
+                </View>
+              ) : null}
+
               <AuthField
                 autoCapitalize="none"
                 autoCorrect={false}
                 icon="person"
                 keyboardType="email-address"
                 label="Email or Username"
-                onChangeText={setIdentifier}
+                onChangeText={handleIdentifierChange}
                 placeholder="Enter your credentials"
                 textContentType="username"
                 value={identifier}
@@ -104,7 +131,7 @@ export default function AuthScreen() {
                 autoCorrect={false}
                 icon="lock"
                 label="Password"
-                onChangeText={setPassword}
+                onChangeText={handlePasswordChange}
                 onPressRightAction={() =>
                   setShowPassword((current) => !current)
                 }
@@ -119,17 +146,26 @@ export default function AuthScreen() {
               <Pressable
                 accessibilityLabel="Login to dashboard"
                 accessibilityRole="button"
-                className="mt-6 min-h-touch flex-row items-center justify-center gap-2 rounded-md bg-brand-primary px-content py-3 shadow-card"
-                onPress={auth}
+                className={`mt-6 min-h-touch flex-row items-center justify-center gap-2 rounded-md bg-brand-primary px-content py-3 shadow-card ${
+                  isLoading ? "opacity-60" : ""
+                }`}
+                disabled={isLoading}
+                onPress={handleLogin}
               >
-                <Text className="font-inter-semibold text-body-lg text-brand-surface">
-                  Login to Dashboard
-                </Text>
-                <AuthSymbol
-                  color="#ffffff"
-                  name={symbolNames.login}
-                  size={22}
-                />
+                {isLoading ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
+                ) : (
+                  <>
+                    <Text className="font-inter-semibold text-body-lg text-brand-surface">
+                      Login to Dashboard
+                    </Text>
+                    <AuthSymbol
+                      color="#ffffff"
+                      name={symbolNames.login}
+                      size={22}
+                    />
+                  </>
+                )}
               </Pressable>
             </View>
           </View>
