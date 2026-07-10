@@ -1,10 +1,11 @@
 import { SymbolView } from "expo-symbols";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Image,
+  ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,12 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { images } from "../constants/images";
-
-const SCREENSHOT_SIZE = {
-  width: 390,
-  height: 1290,
-};
+import { useDashboardStore } from "../store/useDashboardStore";
 
 const COLORS = {
   accent: "#fd761a",
@@ -78,33 +74,6 @@ const quickAccessItems = [
   },
 ];
 
-const birthdays = [
-  {
-    avatarOffset: { x: 33, y: 861 },
-    date: "Oct 24",
-    highlight: "Tomorrow",
-    key: "marco",
-    name: "Chef Marco Rossi",
-    role: "Head Chef • Kitchen",
-  },
-  {
-    avatarOffset: { x: 34, y: 959 },
-    date: "Oct 27",
-    highlight: "In 4 days",
-    key: "sarah",
-    name: "Sarah Jenkins",
-    role: "Lead Server • Front House",
-  },
-  {
-    avatarOffset: { x: 34, y: 1058 },
-    date: "Oct 29",
-    highlight: "In 6 days",
-    key: "dave",
-    name: "Dave Miller",
-    role: "Mixologist • Bar",
-  },
-];
-
 const bottomTabs = [
   { icon: "home", key: "home", label: "Home" },
   { icon: "staff", key: "staff", label: "Staff" },
@@ -127,21 +96,21 @@ function DashboardSymbol({ color = COLORS.iconDark, name, size = 22 }) {
   );
 }
 
-function ReferenceAvatar({ offset }) {
+function BirthdayAvatar({ name }) {
+  const initials = name
+    ? name
+        .split(" ")
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2)
+    : "?";
+
   return (
-    <View
-      className="h-10 w-10 overflow-hidden rounded-full"
-      style={styles.avatarShadow}
-    >
-      <Image
-        source={images.dashboardReference}
-        style={{
-          height: SCREENSHOT_SIZE.height,
-          marginLeft: -offset.x,
-          marginTop: -offset.y,
-          width: SCREENSHOT_SIZE.width,
-        }}
-      />
+    <View className="h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-brand-accent-soft">
+      <Text className="font-inter-bold text-body-sm text-brand-accent-strong">
+        {initials}
+      </Text>
     </View>
   );
 }
@@ -213,10 +182,106 @@ function BottomTabBar({ activeTab, insetBottom, onChangeTab }) {
   );
 }
 
+function formatBirthdayDate(birthMonth, birthDay) {
+  const monthNames = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+
+  return `${monthNames[birthMonth - 1]} ${birthDay}`;
+}
+
+function getBirthdayHighlight(birthMonth, birthDay) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const birthdayThisYear = new Date(
+    now.getFullYear(),
+    birthMonth - 1,
+    birthDay,
+  );
+
+  const diffMs = birthdayThisYear - today;
+  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Tomorrow";
+  if (diffDays > 0) return `In ${diffDays} days`;
+  return `${Math.abs(diffDays)} days ago`;
+}
+
+function LoadingState() {
+  return (
+    <SafeAreaView className="flex-1 bg-brand-background">
+      <StatusBar style="dark" />
+      <View className="flex-1 items-center justify-center">
+        <ActivityIndicator size="large" color={COLORS.accentStrong} />
+        <Text className="mt-4 font-inter-regular text-body-md text-brand-muted">
+          Loading dashboard...
+        </Text>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function ErrorState({ error, onRetry }) {
+  return (
+    <SafeAreaView className="flex-1 bg-brand-background">
+      <StatusBar style="dark" />
+      <View className="flex-1 items-center justify-center px-8">
+        <View className="mb-4 h-14 w-14 items-center justify-center rounded-full bg-brand-danger-soft">
+          <DashboardSymbol
+            color={COLORS.accentStrong}
+            name="alert"
+            size={28}
+          />
+        </View>
+        <Text className="mb-2 text-center font-inter-semibold text-body-lg text-brand-text">
+          Unable to Load Dashboard
+        </Text>
+        <Text className="mb-6 text-center font-inter-regular text-body-md text-brand-muted">
+          {error}
+        </Text>
+        <Pressable
+          accessibilityLabel="Retry loading dashboard"
+          accessibilityRole="button"
+          className="min-h-touch items-center justify-center rounded-[14px] bg-brand-accent-strong px-8 py-3 shadow-card"
+          onPress={onRetry}
+        >
+          <Text className="font-inter-semibold text-body-md text-brand-surface">
+            Retry
+          </Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
 export default function DashboardScreen() {
   const [activeTab, setActiveTab] = useState("home");
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { data, isLoading, error, fetchDashboard } = useDashboardStore();
+
+  useEffect(() => {
+    fetchDashboard();
+  }, []);
+
+  async function handleRefresh() {
+    setIsRefreshing(true);
+    await fetchDashboard();
+    setIsRefreshing(false);
+  }
 
   function handleChangeTab(nextTab) {
     if (nextTab === "staff") {
@@ -233,6 +298,26 @@ export default function DashboardScreen() {
     }
   }
 
+  // ── Initial loading (no data cached yet) ──
+  if (isLoading && !data) {
+    return <LoadingState />;
+  }
+
+  // ── Error with no cached data ──
+  if (error && !data) {
+    return <ErrorState error={error} onRetry={fetchDashboard} />;
+  }
+
+  // ── Normal render ──
+  const today = data?.today;
+  const todayLabel = today
+    ? `${today.dayName}, ${today.monthName?.slice(0, 3)} ${today.day}`
+    : "";
+  const totalEmployees = data?.totalActiveEmployees ?? "—";
+  const onDutyCount = today?.attendance?.full ?? "—";
+  const leaveCount = today?.attendance?.leave ?? "—";
+  const upcomingBirthdays = data?.upcomingBirthdays ?? [];
+
   return (
     <SafeAreaView className="flex-1 bg-brand-background">
       <StatusBar style="dark" />
@@ -243,12 +328,21 @@ export default function DashboardScreen() {
           contentContainerStyle={{
             paddingBottom: insets.bottom + 116,
           }}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={COLORS.accentStrong}
+              colors={[COLORS.accentStrong]}
+            />
+          }
           showsVerticalScrollIndicator={false}
         >
           <View
             className="mx-auto w-full px-4 pb-6 pt-3"
             style={styles.screenWidth}
           >
+            {/* ── Header ── */}
             <View className="mb-5 flex-row items-center justify-between">
               <View className="flex-row items-center">
                 <Pressable
@@ -283,6 +377,7 @@ export default function DashboardScreen() {
               </Pressable>
             </View>
 
+            {/* ── Urgent Alerts ── */}
             <View
               className="mb-3 rounded-[14px] px-4 py-4"
               style={{
@@ -324,6 +419,7 @@ export default function DashboardScreen() {
               </View>
             </View>
 
+            {/* ── Today's Schedule ── */}
             <View className="mb-3 rounded-[18px] border border-brand-border bg-brand-surface px-4 py-4 shadow-card">
               <View className="flex-row items-center justify-between">
                 <View className="flex-1 pr-4">
@@ -331,7 +427,7 @@ export default function DashboardScreen() {
                     Today&apos;s Schedule
                   </Text>
                   <Text className="mt-2 font-inter-bold text-[20px] leading-7 text-brand-text">
-                    Monday, Oct 23
+                    {todayLabel || "Loading..."}
                   </Text>
                   <Text className="mt-1 font-inter-regular text-[14px] italic text-brand-muted">
                     Shift Change: 4:00 PM
@@ -347,12 +443,13 @@ export default function DashboardScreen() {
               </View>
             </View>
 
+            {/* ── Total Employees Card ── */}
             <View className="mb-3 rounded-[18px] border border-brand-border bg-brand-surface px-4 py-4 shadow-card">
               <Text className="font-inter-semibold text-label uppercase tracking-[0.8px] text-brand-muted">
                 Total Employees
               </Text>
               <Text className="mt-2 font-inter-bold text-[23px] leading-8 text-brand-text">
-                42
+                {totalEmployees}
               </Text>
 
               <View className="mt-2 flex-row items-center">
@@ -372,7 +469,7 @@ export default function DashboardScreen() {
                       On-Duty
                     </Text>
                     <Text className="mt-1 text-center font-inter-semibold text-[16px] text-brand-text">
-                      18
+                      {onDutyCount}
                     </Text>
                   </View>
 
@@ -384,7 +481,7 @@ export default function DashboardScreen() {
                       Leave
                     </Text>
                     <Text className="mt-1 text-center font-inter-semibold text-[16px] text-brand-text">
-                      4
+                      {leaveCount}
                     </Text>
                   </View>
                 </View>
@@ -396,6 +493,7 @@ export default function DashboardScreen() {
               </View>
             </View>
 
+            {/* ── Quick Access ── */}
             <Text className="mb-3 mt-2 font-inter-semibold text-label uppercase tracking-[0.8px] text-brand-muted">
               Quick Access
             </Text>
@@ -412,6 +510,7 @@ export default function DashboardScreen() {
               ))}
             </View>
 
+            {/* ── Upcoming Birthdays ── */}
             <View className="overflow-hidden rounded-[18px] border border-brand-border bg-brand-surface shadow-card">
               <View className="flex-row items-center justify-between px-4 py-4">
                 <View className="flex-row items-center">
@@ -434,55 +533,63 @@ export default function DashboardScreen() {
 
               <View className="h-px bg-brand-divider" />
 
-              {birthdays.map((person, index) => (
-                <View key={person.key}>
-                  <View className="flex-row items-center justify-between px-4 py-3">
-                    <View className="flex-row items-center flex-1 pr-3">
-                      <ReferenceAvatar offset={person.avatarOffset} />
+              {upcomingBirthdays.length > 0 ? (
+                upcomingBirthdays.map((person, index) => (
+                  <View key={person._id}>
+                    <View className="flex-row items-center justify-between px-4 py-3">
+                      <View className="flex-1 flex-row items-center pr-3">
+                        <BirthdayAvatar name={person.name} />
 
-                      <View className="ml-4 flex-1">
-                        <Text className="font-inter-semibold text-[16px] text-brand-text">
-                          {person.name}
+                        <View className="ml-4 flex-1">
+                          <Text className="font-inter-semibold text-[16px] text-brand-text">
+                            {person.name}
+                          </Text>
+                          <Text className="mt-1 font-inter-regular text-[14px] text-brand-muted">
+                            {person.age} years old
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View className="items-end">
+                        <Text className="font-inter-semibold text-[14px] text-brand-accent-strong">
+                          {getBirthdayHighlight(
+                            person.birthMonth,
+                            person.birthDay,
+                          )}
                         </Text>
                         <Text className="mt-1 font-inter-regular text-[14px] text-brand-muted">
-                          {person.role}
+                          {formatBirthdayDate(person.birthMonth, person.birthDay)}
                         </Text>
                       </View>
                     </View>
 
-                    <View className="items-end">
-                      <Text
-                        className={`font-inter-semibold text-[14px] ${
-                          index === 0
-                            ? "text-brand-accent-strong"
-                            : "text-brand-muted"
-                        }`}
-                      >
-                        {person.highlight}
-                      </Text>
-                      <Text className="mt-1 font-inter-regular text-[14px] text-brand-muted">
-                        {person.date}
-                      </Text>
-                    </View>
+                    {index < upcomingBirthdays.length - 1 ? (
+                      <View className="h-px bg-brand-divider" />
+                    ) : null}
                   </View>
-
-                  {index < birthdays.length - 1 ? (
-                    <View className="h-px bg-brand-divider" />
-                  ) : null}
+                ))
+              ) : (
+                <View className="px-4 py-8">
+                  <Text className="text-center font-inter-regular text-body-md text-brand-muted">
+                    No upcoming birthdays
+                  </Text>
                 </View>
-              ))}
+              )}
 
-              <View className="h-px bg-brand-divider" />
-
-              <Pressable
-                accessibilityLabel="View full birthday calendar"
-                accessibilityRole="button"
-                className="items-center py-4"
-              >
-                <Text className="font-inter-regular text-[14px] text-brand-accent-strong">
-                  View Full Calendar
-                </Text>
-              </Pressable>
+              {upcomingBirthdays.length > 0 && (
+                <>
+                  <View className="h-px bg-brand-divider" />
+                  <Pressable
+                    accessibilityLabel="View full birthday calendar"
+                    accessibilityRole="button"
+                    className="items-center py-4"
+                  >
+                    <Text className="font-inter-regular text-[14px] text-brand-accent-strong">
+                      View Full Calendar
+                    </Text>
+                  </Pressable>
+                </>
+              )}
             </View>
           </View>
         </ScrollView>
@@ -498,12 +605,6 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  avatarShadow: {
-    shadowColor: "#000000",
-    shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.06,
-    shadowRadius: 2,
-  },
   bottomTab: {
     minWidth: 72,
   },
