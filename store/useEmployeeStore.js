@@ -6,6 +6,7 @@ export const useEmployeeStore = create((set) => ({
   /** @type {Array<object>} */
   employees: [],
   isLoading: false,
+  isCreating: false,
   error: null,
 
   /**
@@ -29,12 +30,35 @@ export const useEmployeeStore = create((set) => ({
   },
 
   /**
-   * Add an employee to the local list (used after creating via API or locally).
+   * Create an employee via the API and prepend it to the local list.
+   * Returns the created employee on success, or null on failure.
+   *
+   * @param {object} employeeData - Employee data matching the API schema.
+   * @returns {Promise<object|null>}
    */
-  addEmployee: (employee) =>
-    set((state) => ({
-      employees: [employee, ...state.employees],
-    })),
+  createEmployee: async (employeeData) => {
+    set({ isCreating: true, error: null });
+
+    try {
+      const { data } = await employeeService.create(employeeData);
+      const created = data.employee;
+
+      set((state) => ({
+        employees: [created, ...state.employees],
+        isCreating: false,
+      }));
+
+      return created;
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to create employee.";
+
+      set({ isCreating: false, error: message });
+      return null;
+    }
+  },
 
   /**
    * Clear any error state.

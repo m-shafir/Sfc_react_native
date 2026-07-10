@@ -5,6 +5,7 @@ import { SymbolView } from "expo-symbols";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -307,12 +308,12 @@ function isValidDate(dateString) {
 export default function AddEmployeeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const addEmployee = useEmployeeStore((state) => state.addEmployee);
+  const { createEmployee, isCreating } = useEmployeeStore();
 
+  const [apiError, setApiError] = useState(null);
   const [errors, setErrors] = useState({});
   const [focusedField, setFocusedField] = useState(null);
   const [form, setForm] = useState(initialFormState);
-  const [isSaving, setIsSaving] = useState(false);
 
   function setFieldValue(field, value) {
     setForm((current) => ({
@@ -469,7 +470,44 @@ export default function AddEmployeeScreen() {
     return nextErrors;
   }
 
-  function handleSaveEmployee() {
+  /**
+   * Convert a DD/MM/YYYY string to an ISO date string.
+   * Returns null if conversion fails.
+   */
+  function parseDateInput(value) {
+    const trimmed = value.trim();
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return null;
+
+    const [day, month, year] = trimmed.split("/").map(Number);
+    // Month is 0-indexed in JS Date
+    const date = new Date(year, month - 1, day);
+
+    if (
+      date.getFullYear() !== year ||
+      date.getMonth() !== month - 1 ||
+      date.getDate() !== day
+    ) {
+      return null;
+    }
+
+    return date.toISOString();
+  }
+
+  /**
+   * Generate a simple email from the employee's full name.
+   */
+  function generateEmail(fullName) {
+    const slug = fullName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ".")
+      .replace(/\.+$/g, "")
+      .replace(/^\.+/g, "")
+      .slice(0, 40);
+
+    return `${slug}.${Date.now()}@restaurant.com`;
+  }
+
+  async function handleSaveEmployee() {
     const nextErrors = validateForm();
 
     if (Object.keys(nextErrors).length > 0) {
@@ -477,35 +515,47 @@ export default function AddEmployeeScreen() {
       return;
     }
 
-    setIsSaving(true);
+    setApiError(null);
 
-    addEmployee({
-      avatarSource: form.photo ? { uri: form.photo.uri } : null,
-      contactDetails: {
-        address: form.address.trim(),
-        phoneCountryCode: "+91",
-        phoneNumber: form.phoneNumber.replace(/\D/g, ""),
-      },
-      dateOfBirth: form.dateOfBirth.trim(),
-      id: `employee-${Date.now()}`,
-      identification: {
-        document: form.idDocument,
-        idNumber: form.idNumber.trim(),
-        idType: form.idType.trim(),
-      },
-      name: form.fullName.trim(),
-      nationality: form.nationality.trim(),
-      parentsNames: form.parentsNames.trim(),
+    // Split fullName into firstName + lastName on the first space
+    const nameParts = form.fullName.trim().split(/\s+/);
+    const firstName = nameParts[0];
+    // lastName is required by the backend; fall back to "." if only one name
+    const lastName = nameParts.slice(1).join(" ") || ".";
+
+    // Convert DD/MM/YYYY → ISO date
+    const dateOfBirthIso = parseDateInput(form.dateOfBirth);
+
+    // Extract numeric salary value (Indian-currency formatted string like "25,000")
+    const baseSalary = Number(form.baseSalary.replace(/\D/g, ""));
+
+    const employeeData = {
+      firstName,
+      lastName,
+      email: generateEmail(form.fullName.trim()),
       phone: formatPhoneForList(form.phoneNumber),
-      role: form.role.trim(),
-      salary: {
-        baseMonthly: Number(form.baseSalary.replace(/\D/g, "")),
-      },
-      status: "active",
-    });
+      baseSalary,
+      dateOfBirth: dateOfBirthIso,
+      notes: JSON.stringify({
+        address: form.address.trim(),
+        nationality: form.nationality.trim(),
+        parentsNames: form.parentsNames.trim(),
+        idType: form.idType.trim(),
+        idNumber: form.idNumber.trim(),
+        role: form.role.trim(),
+      }),
+    };
 
-    setIsSaving(false);
-    router.back();
+    const created = await createEmployee(employeeData);
+
+    if (created) {
+      // Navigate back — the employee list will refetch on next mount
+      router.back();
+    } else {
+      // Show API error
+      const storeError = useEmployeeStore.getState().error;
+      setApiError(storeError || "Failed to save employee. Please try again.");
+    }
   }
 
   return (
@@ -833,20 +883,35 @@ export default function AddEmployeeScreen() {
             style={{ paddingBottom: insets.bottom + 12 }}
           >
             <View className="mx-auto w-full" style={styles.screenWidth}>
+              {/* API Error Banner */}
+              {apiError ? (
+                <View className="mb-3 rounded-md bg-brand-danger-soft px-4 py-3">
+                  <Text className="font-inter-regular text-body-sm text-brand-danger">
+                    {apiError}
+                  </Text>
+                </View>
+              ) : null}
+
               <Pressable
                 accessibilityLabel="Save employee"
                 accessibilityRole="button"
                 className={`min-h-touch flex-row items-center justify-center rounded-[14px] bg-brand-accent-strong px-4 py-4 ${
-                  isSaving ? "opacity-70" : ""
+                  isCreating ? "opacity-70" : ""
                 }`}
-                disabled={isSaving}
+                disabled={isCreating}
                 onPress={handleSaveEmployee}
                 style={styles.saveButton}
               >
-                <AddEmployeeSymbol color="#ffffff" name="save" size={18} />
-                <Text className="ml-2 font-inter-semibold text-body-lg text-brand-surface">
-                  Save Employee
-                </Text>
+                {isCreating ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
+                ) : (
+                  <>
+                    <AddEmployeeSymbol color="#ffffff" name="save" size={18} />
+                    <Text className="ml-2 font-inter-semibold text-body-lg text-brand-surface">
+                      Save Employee
+                    </Text>
+                  </>
+                )}
               </Pressable>
             </View>
           </View>
