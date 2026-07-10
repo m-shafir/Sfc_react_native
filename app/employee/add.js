@@ -25,6 +25,7 @@ const iconNames = {
   back: { android: "arrow_back", web: "arrow_back" },
   calendar: { android: "calendar_today", web: "calendar_today" },
   chevronDown: { android: "keyboard_arrow_down", web: "keyboard_arrow_down" },
+  email: { android: "email", web: "email" },
   more: { android: "more_vert", web: "more_vert" },
   person: { android: "person_outline", web: "person_outline" },
   photo: { android: "photo_camera", web: "photo_camera" },
@@ -36,6 +37,7 @@ const initialFormState = {
   address: "",
   baseSalary: "",
   dateOfBirth: "",
+  email: "",
   fullName: "",
   idDocument: null,
   idNumber: "",
@@ -410,6 +412,7 @@ export default function AddEmployeeScreen() {
 
   function validateForm() {
     const nextErrors = {};
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const salaryDigits = form.baseSalary.replace(/\D/g, "");
     const phoneDigits = form.phoneNumber.replace(/\D/g, "");
 
@@ -419,6 +422,12 @@ export default function AddEmployeeScreen() {
 
     if (!form.fullName.trim()) {
       nextErrors.fullName = "Enter the employee's full name.";
+    }
+
+    if (!form.email.trim()) {
+      nextErrors.email = "Enter the employee's email address.";
+    } else if (!emailRegex.test(form.email.trim())) {
+      nextErrors.email = "Enter a valid email address.";
     }
 
     if (!form.dateOfBirth.trim()) {
@@ -493,20 +502,6 @@ export default function AddEmployeeScreen() {
     return date.toISOString();
   }
 
-  /**
-   * Generate a simple email from the employee's full name.
-   */
-  function generateEmail(fullName) {
-    const slug = fullName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, ".")
-      .replace(/\.+$/g, "")
-      .replace(/^\.+/g, "")
-      .slice(0, 40);
-
-    return `${slug}.${Date.now()}@restaurant.com`;
-  }
-
   async function handleSaveEmployee() {
     const nextErrors = validateForm();
 
@@ -532,7 +527,7 @@ export default function AddEmployeeScreen() {
     const employeeData = {
       firstName,
       lastName,
-      email: generateEmail(form.fullName.trim()),
+      email: form.email.trim(),
       phone: formatPhoneForList(form.phoneNumber),
       baseSalary,
       dateOfBirth: dateOfBirthIso,
@@ -801,6 +796,20 @@ export default function AddEmployeeScreen() {
 
               <SectionCard title="Contact Details">
                 <View className="gap-4">
+                  <FormField
+                    borderClassName={getFieldBorder("email")}
+                    error={errors.email}
+                    iconName="email"
+                    inputMode="email"
+                    keyboardType="email-address"
+                    label="Email Address"
+                    onBlur={() => setFocusedField(null)}
+                    onChangeText={(value) => setFieldValue("email", value)}
+                    onFocus={() => setFocusedField("email")}
+                    placeholder="john@restaurant.com"
+                    value={form.email}
+                  />
+
                   <PhoneField
                     borderClassName={getFieldBorder("phoneNumber")}
                     error={errors.phoneNumber}
