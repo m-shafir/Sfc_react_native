@@ -1,7 +1,16 @@
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { StatusBar } from "expo-status-bar";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import EmployeeCard from "../../components/employee/EmployeeCard";
@@ -28,17 +37,10 @@ const bottomTabs = [
   { icon: "payroll", key: "payroll", label: "Payroll" },
 ];
 
-const placeholderStatuses = ["active", "active", "inactive", "active"];
-
-// The API contract is still pending. We keep this empty and fall back to generic
-// placeholders so the UI stays reviewable without inventing employee records.
-const placeholderEmployees = Array.from({ length: 4 }, (_, index) => ({
-  id: `placeholder-${index + 1}`,
-  name: "Employee Name",
-  phone: "Phone number",
-  role: "Role / Department",
-  status: placeholderStatuses[index] ?? "active",
-}));
+const COLORS = {
+  accentStrong: "#9d4300",
+  iconMuted: "#45464d",
+};
 
 function EmployeePageSymbol({ color = "#191c1e", name, size = 22 }) {
   return (
@@ -99,12 +101,90 @@ function BottomTabBar({ insetBottom, onPressTab }) {
   );
 }
 
+function LoadingState() {
+  return (
+    <SafeAreaView className="flex-1 bg-brand-background">
+      <StatusBar style="dark" />
+      <View className="flex-1 items-center justify-center">
+        <ActivityIndicator size="large" color={COLORS.accentStrong} />
+        <Text className="mt-4 font-inter-regular text-body-md text-brand-muted">
+          Loading employees...
+        </Text>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function ErrorState({ error, onRetry }) {
+  return (
+    <SafeAreaView className="flex-1 bg-brand-background">
+      <StatusBar style="dark" />
+      <View className="flex-1 items-center justify-center px-8">
+        <View className="mb-4 h-14 w-14 items-center justify-center rounded-full bg-brand-danger-soft">
+          <EmployeePageSymbol
+            color={COLORS.accentStrong}
+            name="staff"
+            size={28}
+          />
+        </View>
+        <Text className="mb-2 text-center font-inter-semibold text-body-lg text-brand-text">
+          Unable to Load Employees
+        </Text>
+        <Text className="mb-6 text-center font-inter-regular text-body-md text-brand-muted">
+          {error}
+        </Text>
+        <Pressable
+          accessibilityLabel="Retry loading employees"
+          accessibilityRole="button"
+          className="min-h-touch items-center justify-center rounded-[14px] bg-brand-accent-strong px-8 py-3 shadow-card"
+          onPress={onRetry}
+        >
+          <Text className="font-inter-semibold text-body-md text-brand-surface">
+            Retry
+          </Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function EmptyState() {
+  return (
+    <View className="px-4 py-16">
+      <View className="mb-4 items-center">
+        <View className="h-16 w-16 items-center justify-center rounded-full bg-brand-surface-low">
+          <EmployeePageSymbol
+            color="#76777d"
+            name="staff"
+            size={30}
+          />
+        </View>
+      </View>
+      <Text className="mb-2 text-center font-inter-semibold text-body-lg text-brand-text">
+        No Employees Yet
+      </Text>
+      <Text className="text-center font-inter-regular text-body-md text-brand-muted">
+        Add your first staff member to get started.
+      </Text>
+    </View>
+  );
+}
+
 export default function EmployeeScreen() {
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const employeeRecords = useEmployeeStore((state) => state.employees);
-  const employees =
-    employeeRecords.length > 0 ? employeeRecords : placeholderEmployees;
+  const { employees, isLoading, error, fetchEmployees } = useEmployeeStore();
+
+  useEffect(() => {
+    fetchEmployees();
+  }, []);
+
+  async function handleRefresh() {
+    setIsRefreshing(true);
+    await fetchEmployees();
+    setIsRefreshing(false);
+  }
 
   function handleTabPress(tab) {
     if (tab.route) {
@@ -112,12 +192,25 @@ export default function EmployeeScreen() {
     }
   }
 
+  // ── Initial loading (no data yet) ──
+  if (isLoading && employees.length === 0) {
+    return <LoadingState />;
+  }
+
+  // ── Error with no cached data ──
+  if (error && employees.length === 0) {
+    return <ErrorState error={error} onRetry={fetchEmployees} />;
+  }
+
   return (
     <SafeAreaView className="flex-1 bg-brand-background">
       <StatusBar style="dark" />
 
       <View className="flex-1 bg-brand-background">
-        <View className="mx-auto w-full px-4 pb-4 pt-2" style={styles.screenWidth}>
+        <View
+          className="mx-auto w-full px-4 pb-4 pt-2"
+          style={styles.screenWidth}
+        >
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center">
               <Pressable
@@ -151,6 +244,14 @@ export default function EmployeeScreen() {
             paddingBottom: insets.bottom + 170,
             paddingTop: 18,
           }}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={COLORS.accentStrong}
+              colors={[COLORS.accentStrong]}
+            />
+          }
           showsVerticalScrollIndicator={false}
         >
           <View className="mx-auto w-full px-4" style={styles.screenWidth}>
@@ -186,11 +287,27 @@ export default function EmployeeScreen() {
               </Pressable>
             </View>
 
-            <View className="gap-3">
-              {employees.map((employee) => (
-                <EmployeeCard key={employee.id} employee={employee} />
-              ))}
-            </View>
+            {employees.length > 0 ? (
+              <View className="gap-3">
+                {employees.map((employee) => (
+                  <EmployeeCard
+                    key={employee._id || employee.id}
+                    employee={employee}
+                  />
+                ))}
+              </View>
+            ) : (
+              <EmptyState />
+            )}
+
+            {/* Error banner if there are cached employees but refresh failed */}
+            {error && employees.length > 0 ? (
+              <View className="mt-4 rounded-md bg-brand-danger-soft px-4 py-3">
+                <Text className="font-inter-regular text-body-sm text-brand-danger">
+                  {error}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </ScrollView>
 

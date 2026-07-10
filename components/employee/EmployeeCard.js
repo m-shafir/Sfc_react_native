@@ -19,6 +19,39 @@ const statusStyles = {
   },
 };
 
+/**
+ * Derive a display name from an employee record that could come from the API
+ * (firstName + lastName) or from local creation (name).
+ */
+function getEmployeeName(employee) {
+  if (employee.name) return employee.name;
+  if (employee.firstName || employee.lastName) {
+    return `${employee.firstName || ""} ${employee.lastName || ""}`.trim();
+  }
+  return "Employee Name";
+}
+
+/**
+ * Derive a role label from the employee record.
+ * API returns `role` as an object `{ _id, name }`, local records may use a string.
+ */
+function getEmployeeRole(employee) {
+  if (!employee.role) return "Role / Department";
+  if (typeof employee.role === "string") return employee.role;
+  if (employee.role.name) return employee.role.name;
+  return "Role / Department";
+}
+
+/**
+ * Derive the photo source from the employee record.
+ * API returns `photoUrl` (string), local records use `avatarSource` (image source obj).
+ */
+function getPhotoSource(employee) {
+  if (employee.avatarSource) return employee.avatarSource;
+  if (employee.photoUrl) return { uri: employee.photoUrl };
+  return images.employeePlaceholder;
+}
+
 function EmployeeCardSymbol({ color = "#45464d", name, size = 18 }) {
   return (
     <SymbolView
@@ -53,7 +86,7 @@ export default function EmployeeCard({ employee, onPressMore }) {
         >
           <Image
             accessibilityIgnoresInvertColors
-            source={employee.avatarSource ?? images.employeePlaceholder}
+            source={getPhotoSource(employee)}
             style={isInactive ? styles.avatarMuted : styles.avatar}
           />
         </View>
@@ -65,7 +98,7 @@ export default function EmployeeCard({ employee, onPressMore }) {
             }`}
             numberOfLines={1}
           >
-            {employee.name || "Employee Name"}
+            {getEmployeeName(employee)}
           </Text>
 
           <Text
@@ -74,7 +107,7 @@ export default function EmployeeCard({ employee, onPressMore }) {
             }`}
             numberOfLines={1}
           >
-            {employee.role || "Role / Department"}
+            {getEmployeeRole(employee)}
           </Text>
 
           <View className="mt-1.5 flex-row items-center">
